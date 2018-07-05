@@ -39,6 +39,7 @@ function import {
 import AxisAlignedBB
 import BaseBlockPosition
 import BiomeBase
+import BlockBed
 import BiomeBigHills
 import BiomeJungle
 import BiomeMesa
@@ -67,6 +68,7 @@ import DefinedStructure
 import DragonControllerLandedFlame
 import EnchantmentManager
 import Enchantments
+import EnderDragonBattle
 import EntityIllagerIllusioner
 import EntityLlama
 import EntitySquid
