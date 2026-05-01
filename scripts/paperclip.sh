@@ -7,10 +7,14 @@ workdir="$basedir/work"
 mcver=$(cat "$workdir/BuildData/info.json" | grep minecraftVersion | cut -d '"' -f 4)
 paperjar="$basedir/Paper-Server/target/paper-$mcver.jar"
 vanillajar="$workdir/Minecraft/$mcver/$mcver.jar"
+mvn_cmd=("${MVN_CMD:-mvn}")
+if command -v cmd.exe >/dev/null 2>&1 && command -v mvn.cmd >/dev/null 2>&1; then
+    mvn_cmd=(cmd.exe /c mvn)
+fi
 
 (
     cd "$workdir/Paperclip"
-    mvn clean package "-Dmcver=$mcver" "-Dpaperjar=$paperjar" "-Dvanillajar=$vanillajar"
+    "${mvn_cmd[@]}" clean package "-Dmcver=$mcver" "-Dpaperjar=$paperjar" "-Dvanillajar=$vanillajar"
 )
 cp "$workdir/Paperclip/assembly/target/paperclip-${mcver}.jar" "$basedir/paperclip.jar"
 
