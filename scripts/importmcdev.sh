@@ -6,7 +6,7 @@ nms="net/minecraft/server"
 export MODLOG=""
 PS1="$"
 basedir="$(cd "$1" && pwd -P)"
-gitcmd="git -c commit.gpgsign=false"
+gitcmd="git -c commit.gpgsign=false -c user.name=AkarinBuild -c user.email=akarin-build@example.invalid"
 
 workdir="$basedir/work"
 minecraftversion=$(cat "$workdir/BuildData/info.json"  | grep minecraftVersion | cut -d '"' -f 4)
