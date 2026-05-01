@@ -13,6 +13,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.papermc.paper.configuration.GlobalConfiguration;
 import io.papermc.paper.configuration.PaperServerConfiguration;
 import io.papermc.paper.configuration.ServerConfiguration;
+import io.akarin.server.parallel.WorldThreadingManager;
 import io.papermc.paper.world.PaperWorldLoader;
 import io.papermc.paper.world.migration.WorldFolderMigration;
 import io.papermc.paper.world.saveddata.PaperLevelOverrides;
@@ -1304,6 +1305,7 @@ public final class CraftServer implements Server {
 
         this.console.addLevel(serverLevel);
         this.console.initWorld(serverLevel, creator);
+        WorldThreadingManager.bindWorld(serverLevel);
 
         serverLevel.setSpawnSettings(true);
 
@@ -1356,6 +1358,7 @@ public final class CraftServer implements Server {
 
         this.worlds.remove(world.getName().toLowerCase(Locale.ROOT));
         this.console.removeLevel(handle);
+        WorldThreadingManager.unbindWorld(handle);
         return true;
     }
 

@@ -1,0 +1,162 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: jason920612 <jasonya2206@gmail.com>
+Date: Fri, 1 May 2026 15:30:00 +0800
+Subject: [PATCH] Add Akarin parallel world runtime
+
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index 440e5d2c19..1ba69fc0eb 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -10,6 +10,7 @@ import com.mojang.datafixers.DataFixer;
+ import com.mojang.jtracy.DiscontinuousFrame;
+ import com.mojang.jtracy.TracyClient;
+ import com.mojang.logging.LogUtils;
++import io.akarin.server.parallel.WorldThreadingManager;
+ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+ import it.unimi.dsi.fastutil.objects.ObjectArraySet;
+ import java.io.File;
+@@ -36,8 +37,12 @@ import java.util.Set;
+ import java.util.UUID;
+ import java.util.Map.Entry;
+ import java.util.concurrent.CompletableFuture;
++import java.util.concurrent.ExecutionException;
+ import java.util.concurrent.Executor;
++import java.util.concurrent.FutureTask;
+ import java.util.concurrent.RejectedExecutionException;
++import java.util.concurrent.TimeUnit;
++import java.util.concurrent.TimeoutException;
+ import java.util.concurrent.atomic.AtomicReference;
+ import java.util.concurrent.locks.LockSupport;
+ import java.util.function.BooleanSupplier;
+@@ -1063,6 +1068,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+             this.server.disablePlugins();
+             this.server.waitForAsyncTasksShutdown(); // Paper - Wait for Async Tasks during shutdown
+         }
++        WorldThreadingManager.shutdownAll();
+         // CraftBukkit end
+         this.getConnection().stop();
+         this.isSaving = true;
+@@ -1844,29 +1850,32 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+ 
+         profiler.push("levels");
+         this.updateEffectiveRespawnData();
++        if (WorldThreadingManager.enabled()) {
++            this.tickLevelsInParallel(haveTime);
++        } else {
++            this.isIteratingOverLevels = true; // Paper - Throw exception on world create while being ticked
++            for (ServerLevel level : this.getAllLevels()) {
++                level.hasPhysicsEvent = org.bukkit.event.block.BlockPhysicsEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - BlockPhysicsEvent
++                level.hasEntityMoveEvent = io.papermc.paper.event.entity.EntityMoveEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - Add EntityMoveEvent
++                level.updateLagCompensationTick(); // Paper - lag compensation
++                net.minecraft.world.level.block.entity.HopperBlockEntity.skipHopperEvents = level.paperConfig().hopper.disableMoveEvent || org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length == 0; // Paper - Perf: Optimize Hoppers
++                profiler.push(() -> level + " " + level.dimension().identifier());
++                profiler.push("tick");
+ 
+-        this.isIteratingOverLevels = true; // Paper - Throw exception on world create while being ticked
+-        for (ServerLevel level : this.getAllLevels()) {
+-            level.hasPhysicsEvent = org.bukkit.event.block.BlockPhysicsEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - BlockPhysicsEvent
+-            level.hasEntityMoveEvent = io.papermc.paper.event.entity.EntityMoveEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - Add EntityMoveEvent
+-            level.updateLagCompensationTick(); // Paper - lag compensation
+-            net.minecraft.world.level.block.entity.HopperBlockEntity.skipHopperEvents = level.paperConfig().hopper.disableMoveEvent || org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length == 0; // Paper - Perf: Optimize Hoppers
+-            profiler.push(() -> level + " " + level.dimension().identifier());
+-            profiler.push("tick");
++                try {
++                    level.tick(haveTime);
++                } catch (Throwable var7) {
++                    CrashReport report = CrashReport.forThrowable(var7, "Exception ticking world");
++                    level.fillReportDetails(report);
++                    throw new ReportedException(report);
++                }
+ 
+-            try {
+-                level.tick(haveTime);
+-            } catch (Throwable var7) {
+-                CrashReport report = CrashReport.forThrowable(var7, "Exception ticking world");
+-                level.fillReportDetails(report);
+-                throw new ReportedException(report);
++                profiler.pop();
++                profiler.pop();
++                level.explosionDensityCache.clear(); // Paper - Optimize explosions
+             }
+-
+-            profiler.pop();
+-            profiler.pop();
+-            level.explosionDensityCache.clear(); // Paper - Optimize explosions
++            this.isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked
+         }
+-        this.isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked
+ 
+         profiler.popPush("connection");
+         this.tickConnection();
+@@ -1896,6 +1905,71 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+         this.serverActivityMonitor.tick();
+     }
+ 
++    private void tickLevelsInParallel(final BooleanSupplier haveTime) {
++        final List<ServerLevel> levels = List.copyOf(this.levels.values());
++        WorldThreadingManager.bindWorlds(levels);
++
++        final boolean hasPhysicsEvent = org.bukkit.event.block.BlockPhysicsEvent.getHandlerList().getRegisteredListeners().length > 0;
++        final boolean hasEntityMoveEvent = io.papermc.paper.event.entity.EntityMoveEvent.getHandlerList().getRegisteredListeners().length > 0;
++        final boolean skipHopperEvents = org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length == 0;
++        final List<FutureTask<Void>> futures = new java.util.ArrayList<>(levels.size());
++
++        this.isIteratingOverLevels = true;
++        try {
++            for (final ServerLevel level : levels) {
++                futures.add(WorldThreadingManager.execute(level, () -> {
++                    level.hasPhysicsEvent = hasPhysicsEvent;
++                    level.hasEntityMoveEvent = hasEntityMoveEvent;
++                    level.updateLagCompensationTick();
++                    net.minecraft.world.level.block.entity.HopperBlockEntity.skipHopperEvents = level.paperConfig().hopper.disableMoveEvent || skipHopperEvents;
++
++                    try {
++                        level.tick(haveTime);
++                    } catch (final Throwable throwable) {
++                        final CrashReport report = CrashReport.forThrowable(throwable, "Exception ticking world");
++                        level.fillReportDetails(report);
++                        throw new ReportedException(report);
++                    } finally {
++                        level.explosionDensityCache.clear();
++                    }
++                }));
++            }
++
++            for (int i = 0; i < levels.size(); ++i) {
++                final ServerLevel level = levels.get(i);
++                final FutureTask<Void> future = futures.get(i);
++                try {
++                    if (WorldThreadingManager.taskTimeoutMillis() > 0L) {
++                        future.get(WorldThreadingManager.taskTimeoutMillis(), TimeUnit.MILLISECONDS);
++                    } else {
++                        future.get();
++                    }
++                } catch (final TimeoutException timeoutException) {
++                    LOGGER.error("Timed out waiting for world tick on {}", ca.spottedleaf.moonrise.common.util.WorldUtil.getWorldName(level));
++                    for (final var executor : WorldThreadingManager.executors()) {
++                        LOGGER.error("World thread state: {}", WorldThreadingManager.describeExecutor(executor));
++                    }
++                    throw new RuntimeException("Timed out waiting for world tick on " + ca.spottedleaf.moonrise.common.util.WorldUtil.getWorldName(level), timeoutException);
++                } catch (final InterruptedException ex) {
++                    Thread.currentThread().interrupt();
++                    throw new RuntimeException("Interrupted waiting for world tick on " + ca.spottedleaf.moonrise.common.util.WorldUtil.getWorldName(level), ex);
++                } catch (final ExecutionException ex) {
++                    final Throwable cause = ex.getCause();
++                    LOGGER.error("World tick exception in {}", ca.spottedleaf.moonrise.common.util.WorldUtil.getWorldName(level), cause);
++                    if (cause instanceof RuntimeException runtimeException) {
++                        throw runtimeException;
++                    }
++                    if (cause instanceof Error error) {
++                        throw error;
++                    }
++                    throw new RuntimeException(cause);
++                }
++            }
++        } finally {
++            this.isIteratingOverLevels = false;
++        }
++    }
++
+     // Paper start - per world respawn data
+     public void updateEffectiveRespawnData() {
+         ServerLevel respawnLevel = this.findRespawnDimension();
