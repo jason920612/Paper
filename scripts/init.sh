@@ -9,7 +9,7 @@ minecraftversion=$(cat "$workdir/BuildData/info.json"  | grep minecraftVersion |
 decompiledir="$workdir/Minecraft/$minecraftversion"
 nms="$decompiledir/net/minecraft/server"
 cb="src/main/java/net/minecraft/server"
-gitcmd="git -c commit.gpgsign=false"
+gitcmd="git -c commit.gpgsign=false -c user.name=AkarinBuild -c user.email=akarin-build@example.invalid"
 
 patch=$(which patch 2>/dev/null)
 if [ "x$patch" == "x" ]; then
