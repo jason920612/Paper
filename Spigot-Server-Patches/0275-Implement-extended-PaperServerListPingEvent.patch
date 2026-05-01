@@ -190,7 +190,7 @@ index 3092913f5..f82e22b23 100644
  
              for (int k = 0; k < agameprofile.length; ++k) {
 @@ -1115,10 +1115,12 @@ public abstract class MinecraftServer implements ICommandListener, Runnable, IAs
-         return "1.12.2";
+        return "26.1.2";
      }
  
 +    public int getPlayerCount() { return H(); } // Paper - OBFHELPER

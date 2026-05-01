@@ -17,7 +17,7 @@ index 1278c628e..4abf8dde7 100644
 +    <groupId>com.destroystokyo.paper</groupId>
 +    <artifactId>paper</artifactId>
      <packaging>jar</packaging>
-     <version>1.12.2-R0.1-SNAPSHOT</version>
+    <version>26.1.2-R0.1-SNAPSHOT</version>
 -    <name>Spigot</name>
 -    <url>http://www.spigotmc.org</url>
 +    <name>Paper</name>
