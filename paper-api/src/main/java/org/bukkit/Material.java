@@ -3368,23 +3368,22 @@ public enum Material implements Keyed, Translatable, net.kyori.adventure.transla
     }
 
     /**
-     * Check if the material is a block and occludes light in the lighting engine.
+     * Check if the material is a block and is treated as a "redstone conductor".
      * <p>
-     * Generally speaking, most full blocks will occlude light. Non-full blocks are
-     * not occluding (e.g. anvils, chests, tall grass, stairs, etc.), nor are specific
-     * full blocks such as barriers or spawners which block light despite their texture.
-     * <p>
-     * An occluding block will have the following effects:
-     * <ul>
-     *   <li>Chests cannot be opened if an occluding block is above it.
-     *   <li>Mobs cannot spawn inside of occluding blocks.
-     *   <li>Only occluding blocks can be "powered" ({@link Block#isBlockPowered()}).
-     * </ul>
-     * This list may be inconclusive. For a full list of the side effects of an occluding
-     * block, see the <a href="https://minecraft.wiki/w/Opacity">Minecraft Wiki</a>.
+     * Despite the historical name, this method does <b>not</b> reflect light
+     * occlusion. It mirrors {@link BlockType#isOccluding()}, which is the
+     * {@code isRedstoneConductor} predicate (chest opening, mob spawning,
+     * redstone powering). For real light occlusion use
+     * {@link BlockType#canOcclude()} via {@link #asBlockType()}.
      *
-     * @return True if this material is a block and occludes light
+     * @return True if this material is a block and is a redstone conductor
+     * @deprecated misleading name; use
+     *             {@link BlockType#isRedstoneConductor()} for the historical
+     *             behavior or {@link BlockType#canOcclude()} for true light
+     *             occlusion.
      */
+    @Deprecated // Paper - misleading name; see #13790
+    @SuppressWarnings("deprecation")
     public boolean isOccluding() {
         BlockType type = asBlockType();
         return type != null && type.isOccluding();

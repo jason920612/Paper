@@ -199,7 +199,19 @@ public class CraftBlockType<B extends @NonNull BlockData> extends HolderableBase
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public boolean isOccluding() {
+        // Paper - preserve historical behavior; delegate to isRedstoneConductor (see #13790)
+        return this.isRedstoneConductor();
+    }
+
+    @Override
+    public boolean canOcclude() { // Paper - split isOccluding; see #13790
+        return this.getHandle().defaultBlockState().canOcclude();
+    }
+
+    @Override
+    public boolean isRedstoneConductor() { // Paper - split isOccluding; see #13790
         return this.getHandle().defaultBlockState().isRedstoneConductor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 

@@ -128,6 +128,16 @@ public interface BlockData extends Cloneable {
      * Block state occlusion affects visual features of other blocks (e.g. leaves and
      * wet sponges will not spawn dripping water particles if an occluding state is
      * below it), or whether light will pass through it.
+     * <p>
+     * This corresponds to vanilla's {@code canOcclude} field and is equivalent
+     * to {@link org.bukkit.block.BlockType#canOcclude()} for the type that
+     * produced this state. Note that this is <b>not</b> the same predicate as
+     * the (deprecated) {@link org.bukkit.block.BlockType#isOccluding()} - the
+     * latter historically returns the {@code isRedstoneConductor} predicate
+     * (chest blocking, mob spawning, redstone powering), which can disagree
+     * with this value (e.g. observer or redstone block return {@code true}
+     * here but {@code false} from {@code BlockType#isOccluding()}). See
+     * {@link org.bukkit.block.BlockType#isRedstoneConductor()} for the latter.
      *
      * @return true if occluding, false otherwise
      */

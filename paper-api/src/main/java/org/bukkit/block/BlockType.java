@@ -2630,24 +2630,66 @@ public interface BlockType extends Keyed, Translatable, net.kyori.adventure.tran
     boolean isBurnable();
 
     /**
-     * Check if the block type occludes light in the lighting engine.
+     * Check whether this block type is a "redstone conductor".
      * <p>
-     * Generally speaking, most full blocks will occlude light. Non-full blocks are
-     * not occluding (e.g. anvils, chests, tall grass, stairs, etc.), nor are specific
-     * full blocks such as barriers or spawners which block light despite their texture.
-     * <p>
-     * An occluding block will have the following effects:
+     * Despite the historical name, this method does <b>not</b> reflect light
+     * occlusion (see {@link #canOcclude()} for that). It reflects vanilla's
+     * {@code isRedstoneConductor} state predicate, which governs effects such as:
      * <ul>
-     *   <li>Chests cannot be opened if an occluding block is above it.
-     *   <li>Mobs cannot spawn inside of occluding blocks.
-     *   <li>Only occluding blocks can be "powered" ({@link Block#isBlockPowered()}).
+     *   <li>Chests cannot be opened if a redstone-conductor block is above them.
+     *   <li>Mobs cannot spawn inside redstone-conductor blocks.
+     *   <li>Only redstone-conductor blocks can be "powered" ({@link Block#isBlockPowered()}).
      * </ul>
-     * This list may be inconclusive. For a full list of the side effects of an occluding
-     * block, see the <a href="https://minecraft.wiki/w/Opacity">Minecraft Wiki</a>.
+     * Note that some full opaque blocks (e.g. observers, redstone blocks, pistons)
+     * return {@code false} here even though they occlude light, and conversely
+     * some blocks return {@code true} despite not blocking all light. Because
+     * the {@code isOccluding} name is misleading, this method has been split
+     * into two clearer ones:
+     * <ul>
+     *   <li>{@link #canOcclude()} - actual light occlusion / visual occlusion.
+     *   <li>{@link #isRedstoneConductor()} - the predicate this method has always
+     *       returned, kept under a non-ambiguous name.
+     * </ul>
      *
-     * @return True if this block type occludes light
+     * @return {@code true} if this block type is treated as a redstone conductor
+     * @deprecated misleading name; use {@link #isRedstoneConductor()} for the
+     *             historical behavior, or {@link #canOcclude()} for true light
+     *             occlusion. This method will continue to return the
+     *             {@link #isRedstoneConductor()} value for backwards compatibility.
      */
+    @Deprecated // Paper - split into canOcclude / isRedstoneConductor; see #13790
     boolean isOccluding();
+
+    /**
+     * Checks if this block type occludes light in the lighting engine.
+     * <p>
+     * This corresponds to vanilla's {@code canOcclude} state field, the same
+     * value returned by {@link org.bukkit.block.data.BlockData#isOccluding()}
+     * for the default block state of this type. Affects whether light
+     * propagates through the block and some visual effects (e.g. whether wet
+     * sponges and leaves emit dripping water particles below).
+     * <p>
+     * For the historical {@code isOccluding} semantics (used for chest opening,
+     * mob spawning, redstone powering checks) see {@link #isRedstoneConductor()}.
+     *
+     * @return {@code true} if this block type occludes light
+     */
+    boolean canOcclude(); // Paper - split isOccluding; see #13790
+
+    /**
+     * Checks if this block type is a "redstone conductor".
+     * <p>
+     * This is the predicate vanilla uses for: chest opening (block above),
+     * mob spawning on top, whether a block can be powered by redstone, and
+     * similar checks. It is unrelated to light occlusion - see
+     * {@link #canOcclude()} for that.
+     * <p>
+     * Equivalent to vanilla's {@code BlockState#isRedstoneConductor} evaluated
+     * on this type's default state in an empty world at the origin.
+     *
+     * @return {@code true} if this block type is treated as a redstone conductor
+     */
+    boolean isRedstoneConductor(); // Paper - split isOccluding; see #13790
 
     /**
      * @return True if this block type is affected by gravity.
